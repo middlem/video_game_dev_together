@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Works On My Machine</title>
+<meta name="description" content="A co-op comedy about shipping terrible video games on time. 1 to 8 players, in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d1a26'/%3E%3Ccircle cx='16' cy='17' r='10' fill='%23ff2d2d'/%3E%3Cellipse cx='16' cy='13' rx='7' ry='4' fill='%23ff8080'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="floaters"></div>
+
+<main id="title">
+  <h1>Works On<br>My Machine</h1>
+  <p class="lead">Cook terrible video games to order with your friends. Rent is due every night. Five days to beat a level, five levels to beat the game.</p>
+  <form id="join">
+    <label>Your name <input id="name" maxlength="16" autocomplete="off" placeholder="Intern"></label>
+    <p id="blurb">Everyone is a developer. Everyone does everything. Nobody is trained.</p>
+    <button type="button" class="mini wide" id="dressb">Dress up: hats, mustaches, regrets</button>
+    <div class="row"><button class="go" id="create">Found a studio</button><span class="or">or</span><input id="code" maxlength="4" autocomplete="off" placeholder="CODE" aria-label="Room code"><button class="alt" id="enter" type="button">Join</button></div>
+    <p id="err" role="alert"></p>
+    <div id="saves" hidden></div>
+  </form>
+</main>
+
+<div id="hud" hidden>
+  <header id="bar"><div id="daycard"><b id="clock"></b><span id="dayno"></span><div class="bar"><i></i></div><span id="cash"></span></div><div id="tickets"></div></header>
+  <div id="hint" hidden></div>
+  <div id="daybig" hidden></div>
+  <div id="lvl" hidden></div>
+  <aside id="people"></aside>
+  <div id="event" hidden><b></b><span></span></div>
+  <div id="feed" aria-live="polite"></div>
+  <div id="stare" hidden><b>Stop looking at it!</b></div>
+  <div id="cross"></div>
+  <div id="prompt" hidden></div>
+  <div id="ability"><kbd>F</kbd><span></span><i></i></div>
+  <footer id="keys"></footer>
+  <form id="chat" hidden><input maxlength="90" placeholder="Say something you will regret" autocomplete="off" aria-label="Chat"></form>
+</div>
+
+<section id="desk" hidden><header><h2></h2><button type="button" id="leave">Get up <kbd>Esc</kbd></button></header><div id="made" hidden></div><div id="rel"><span>Reliability</span><div class="bar"><i></i></div><b></b></div><div id="deskbar"><i></i></div><div id="game"></div></section>
+<section id="dress" hidden><header><h2>Wardrobe</h2><button type="button" id="dressx">Done</button></header><div id="slots"></div></section>
+<section id="launch" class="modal" hidden></section>
+<section id="menu" class="modal" hidden></section>
+<div id="note" role="status"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
