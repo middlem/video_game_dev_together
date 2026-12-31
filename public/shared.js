@@ -55,25 +55,28 @@ export const COMPILE = [10000, 15000], COMPILE_MIN = 3000, SLAPS = 4, TRAY_H = .
 export const DESK_GAMES = 3;   // mini games per kind of desk, matching the GAMES list in public/js/minigames.js
 
 // Every desk has a reliability from 0 to 100. use: lost per second of someone working there, part: lost per finished part, slap: per bonk.
-// Below `safe` it can crash; chance() is per second while in use (half that while compiling). fix: ms of holding E with the wrench. night: gained overnight.
+// Below `safe` it can crash; chance() is per second while in use (half that while compiling). fix: ms of holding E with the wrench. night: gained overnight, crew: the worst a desk opens at with the night repair crew.
 // team: small teams use each desk less, so theirs wear faster to keep crashes about as common per person.
-export const WEAR = { use: .45, part: 7, slap: 5, day: d => .85 + d * .05, team: n => (3.4 / n) ** .8, safe: 60, chance: r => ((60 - r) / 60) ** 2 * .055, fix: 4000, night: 25 };
+// day and start are per day of a level (1 to 5): desks are fairly calm for three days, begin to go on day 4, and day 5 is wrench day.
+// start is the best shape a desk can be in that morning, so slow and careful teams get their share of trouble too.
+export const WEAR = { use: .45, part: 7, slap: 5, day: d => [.9, 1, 1.1, 1.5, 1.9][d - 1] ?? 1, team: n => (3.4 / n) ** .8, safe: 70, chance: (r, d) => ((70 - r) / 70) ** 2 * ([.05, .05, .06, .1, .16][d - 1] ?? .05), fix: 4000, night: 25, crew: 90, start: d => [100, 100, 100, 62 + Math.random() * 25, 42 + Math.random() * 28][d - 1] ?? 100 };
 
 // ---------- difficulty ----------
 // h is the heat: 1 is a first day in the garage, about 6 is the last day in the volcano. Each level lists its five in levels.js.
 // n = players in the room, k = how many different parts customers can ask for that day.
 const SIZES = [[1, 2], [2, 2], [2, 3], [2, 3], [3, 4], [3, 4], [3, 5], [4, 5], [4, 6]];
+const BUSY = 1.12;   // how many orders come in. 1.12 is 12% more than the original pace; PART_PAY went down to match
 export const RULES = {
   dayMs: h => (h < 1.4 ? 180 : 210) * 1000,
   lastCall: 50000,                                                              // no new orders in the last part of the day
   size: h => SIZES[Math.min(SIZES.length, Math.floor(h)) - 1],                  // parts per order
   open: (h, n) => Math.min(8, 1 + Math.ceil(n * .6) + Math.floor((h - 1) / 4)), // most orders on the board at once
-  every: (h, n, parts, k) => parts * Math.max(Math.max(15, 35 - h * 2) / n ** .97, 15 / k) * 1000, // time between orders. The second number is what two compiling desks per part can keep up with
+  every: (h, n, parts, k) => parts * Math.max(Math.max(15, 35 - h * 2) / n ** .97, 15 / k) * 1000 / BUSY, // time between orders. The second number is what two compiling desks per part can keep up with
   patience: (h, n, parts) => (80 + parts * 32) * Math.max(.65, 1.2 - h * .05) * (n === 1 ? 1.3 : 1) * 1000,
   disaster: h => Math.max(18, 60 - h * 5) * 1000,
-  rent: (h, n, k) => { const [a, b] = RULES.size(h), p = (a + b) / 2, orders = (RULES.dayMs(h) - RULES.lastCall) / RULES.every(h, n, p, k) + 1; return Math.max(1000, Math.round(orders * p * 1000 * Math.min(.9, .16 + h * .055) * (n === 1 ? .8 : 1) / 500) * 500); },
+  rent: (h, n, k) => { const [a, b] = RULES.size(h), p = (a + b) / 2, orders = (RULES.dayMs(h) - RULES.lastCall) / RULES.every(h, n, p, k) + 1; return Math.max(1000, Math.round(orders * p * PART_PAY * Math.min(.9, .16 + h * .055) * (n === 1 ? .8 : 1) / 500) * 500); },
 };
-export const PART_PAY = 1000;
+export const PART_PAY = 900, EARLY_PAY = 20;   // EARLY_PAY: dollars for each second left when the last order ships
 
 export const ITEMS = {
   chair:   { r: 0.5, mass: 1.5, ko: 1900 },
@@ -89,29 +92,60 @@ export const ITEMS = {
   coffee:  { r: 0.2, mass: 0.5, ko: 900 },
 };
 
-// kind and event: only sold in levels that have that desk or disaster.
+// kind, event and when: only sold in levels where they are any use.
 // compile: how much faster every desk compiles. needs: only for sale once you own that one.
 export const UPGRADES = {
-  ram:       { name: 'More RAM',            cost: 3000, compile: 1.25, desc: 'All desks compile 25% faster. Downloaded legally.' },
-  gpu:       { name: 'A graphics card',     cost: 7000, compile: 1.3, needs: 'ram', desc: 'All desks compile another 30% faster. Heats the office.' },
-  mega:      { name: 'Borrowed supercomputer', cost: 14000, compile: 1.4, needs: 'gpu', desc: 'All desks compile another 40% faster. NASA has questions.' },
-  slap:      { name: 'Percussive maintenance', cost: 2500, desc: 'Bonk a compiling desk to knock 1 second off, up to 4 times. It hates it.' },
-  warranty:  { name: 'Extended warranty',  cost: 3500, desc: 'Desks wear out half as fast. Read the small print. Do not.' },
-  chairs:    { name: 'Chairs with backs',   cost: 4000, desc: 'Every desk compiles 15% faster.' },
-  espresso:  { name: 'Industrial espresso', cost: 2500, desc: 'Coffee lasts twice as long.' },
-  rgb:       { kind: 'code', name: 'RGB everything',      cost: 4500, desc: 'Code compiles 35% faster. It is the lights.' },
-  tablet:    { kind: 'art', name: 'Huge drawing tablet', cost: 4500, desc: 'Art prints 35% faster. Nobody may touch it.' },
-  mic:       { kind: 'sound', name: 'Expensive microphone', cost: 4500, desc: 'Sound renders 35% faster. Hears your thoughts.' },
-  legal:     { kind: 'pr', name: 'A real lawyer',       cost: 4000, desc: 'Hype clears 35% faster. Bonked investors do not sue.' },
-  ideas:     { kind: 'produce', name: 'Idea dispenser', cost: 4500, desc: 'Design compiles 35% faster. Every idea is a sequel.' },
-  lens:      { kind: 'qa', name: 'Enormous magnifying glass', cost: 4500, desc: 'QA compiles 35% faster. The bugs are embarrassed.' },
-  pizza:     { name: 'Pizza for customers', cost: 6000, desc: 'Orders wait 15% longer.' },
-  sprinkler: { event: 'fire', name: 'Fire sprinklers',     cost: 3000, desc: 'Server fires put themselves out.' },
-  goose:     { name: 'Office goose',        cost: 2000, desc: 'Customers tip 25% more. It is not friendly.' },
+  ram:       { name: 'More RAM',            cost: 6000, compile: 1.25, desc: 'All desks compile 25% faster. Downloaded legally.' },
+  gpu:       { name: 'A graphics card',     cost: 14000, compile: 1.3, needs: 'ram', desc: 'All desks compile another 30% faster. Heats the office.' },
+  mega:      { name: 'Borrowed supercomputer', cost: 28000, compile: 1.4, needs: 'gpu', desc: 'All desks compile another 40% faster. NASA has questions.' },
+  slap:      { name: 'Percussive maintenance', cost: 5000, desc: 'Bonk a compiling desk to knock 1 second off, up to 4 times. It hates it.' },
+  warranty:  { name: 'Extended warranty',  cost: 3000, max: 5, desc: 'Desks wear out 10% slower each time you extend it. Up to 50%. Read the small print. Do not.' },
+  chairs:    { name: 'Chairs with backs',   cost: 8000, desc: 'Every desk compiles 15% faster.' },
+  espresso:  { name: 'Industrial espresso', cost: 5000, desc: 'Coffee lasts twice as long.' },
+  rgb:       { kind: 'code', name: 'RGB everything',      cost: 9000, desc: 'Code compiles 35% faster. It is the lights.' },
+  tablet:    { kind: 'art', name: 'Huge drawing tablet', cost: 9000, desc: 'Art prints 35% faster. Nobody may touch it.' },
+  mic:       { kind: 'sound', name: 'Expensive microphone', cost: 9000, desc: 'Sound renders 35% faster. Hears your thoughts.' },
+  legal:     { kind: 'pr', name: 'A real lawyer',       cost: 8000, desc: 'Hype clears 35% faster. Bonked investors do not sue.' },
+  ideas:     { kind: 'produce', name: 'Idea dispenser', cost: 9000, desc: 'Design compiles 35% faster. Every idea is a sequel.' },
+  lens:      { kind: 'qa', name: 'Enormous magnifying glass', cost: 9000, desc: 'QA compiles 35% faster. The bugs are embarrassed.' },
+  pizza:     { name: 'Pizza for customers', cost: 12000, desc: 'Orders wait 15% longer.' },
+  sprinkler: { event: 'fire', name: 'Fire sprinklers',     cost: 12000, desc: 'Server fires put themselves out.' },
+  goose:     { name: 'Office goose',        cost: 4000, max: 12, desc: 'Customers tip 25% more, and 10% more for every extra goose. They are not friendly.' },
+  robot:     { name: 'Squashbot 9000',      cost: 9000, desc: 'A little robot that hunts down bugs. It enjoys this too much.' },
+  boosters:  { name: 'Squashbot boosters',  cost: 8000, needs: 'robot', desc: 'The robot moves nearly twice as fast and hits sooner. It has started making engine noises.' },
+  sneakers:  { name: 'Company sneakers',    cost: 7000, desc: 'Everybody runs 25% faster. They squeak.' },
+  hats:      { name: 'Hard hats',           cost: 6000, desc: 'Whatever knocks you over, you get up almost twice as fast.' },
+  crew:      { name: 'Night repair crew',   cost: 12000, desc: 'Every desk opens at 90% reliability or better, every single morning. Even day 5.' },
+  refund:    { name: 'No refunds policy',   cost: 6000, desc: 'Cancelled orders stop costing you money.' },
+  vest:      { name: 'Life vests',          cost: 5000, when: L => L.pits.length, desc: 'Fall in a pit and you keep what you were holding. Works in lava, somehow.' },
 };
+// Things with a max can be bought again and again, and each costs half as much again as the last. upgrades[id] is how many you have.
+export const owned = (id, u) => (UPGRADES[id].max ? Math.min(UPGRADES[id].max, Number(u[id]) || 0) : u[id] ? 1 : 0), full = (id, u) => owned(id, u) >= (UPGRADES[id].max || 1);
+export const MAX_GEESE = UPGRADES.goose.max, geese = u => owned('goose', u);
+export const priceOf = (id, u) => (UPGRADES[id].max ? Math.round(UPGRADES[id].cost * 1.5 ** owned(id, u) / 100) * 100 : UPGRADES[id].cost);
+export const gooseTip = u => (geese(u) ? 1.15 + geese(u) * .1 : 1);
 
 export const PALETTE = ['#fffaf0', '#1d1a26', '#e8483f', '#f0a11f', '#ffe066', '#35a853', '#3f7de8', '#8a5be0', '#ff9ecb', '#8a5a3b'];
 export const GRID = 14;
+
+// ---------- dares ----------
+// Before each day the team is offered three and may take one. bonus: extra pay on every game shipped that day. when: (level, day, players) it makes sense for.
+export const DARES = {
+  float:    { name: 'Gravity is on vacation', bonus: .2,  desc: 'Everything floats. Jumping is a commitment.' },
+  opposite: { name: 'Opposite day',           bonus: .4,  desc: 'Forward is backward. Left is right. You are fine.' },
+  ice:      { name: 'Somebody waxed the floor', bonus: .3, desc: 'The entire floor is slippery. Shoes were a mistake.' },
+  geese:    { name: 'Take your goose to work', bonus: .35, desc: 'Three visiting geese, all in a mood.' },
+  bugs:     { name: 'Bug convention',         bonus: .35, desc: 'More than twice as many bugs. They have lanyards.' },
+  dark:     { name: 'Forgot the electric bill', bonus: .25, desc: 'The desks work. The lights do not.' },
+  heads:    { name: 'Big head day',           bonus: .15, desc: 'Enormous heads. They block the view and each other.' },
+  rush:     { name: 'Very hungry customers',  bonus: .4,  desc: 'Orders wait 30% less. They are chewing the furniture.' },
+  legs:     { name: 'Yesterday was leg day',  bonus: .3,  desc: 'Everybody walks a quarter slower and complains about it.' },
+  potato:   { name: 'Hot potato',             bonus: .3,  desc: 'Hold a part or a game for more than 7 seconds and it jumps out of your hands.' },
+  cursed:   { name: 'Discount computers',     bonus: .35, desc: 'Desks wear out twice as fast. They came from a boat.' },
+  chaos:    { name: 'Everything goes wrong',  bonus: .4,  desc: 'Disasters come twice as often.', when: (L, d) => Object.values(L.events).some(e => e <= d) },
+  swap:     { name: 'Musical bodies',         bonus: .3,  desc: 'Every 25 seconds, everybody who is not sitting down swaps places.', when: (L, d, n) => n > 1 },
+};
+export const HOT = 7000, SWAP = 25000, VISITORS = 3, gravity = dare => (dare === 'float' ? 7 : 20);
 
 // ---------- wardrobe: a look is five numbers, [colour, hat, face, eyes, outfit] ----------
 export const WARDROBE = {

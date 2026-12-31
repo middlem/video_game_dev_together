@@ -95,6 +95,10 @@ export function bugModel() {
 export function npcModel(kind) {
   if (kind === 'raccoon') { const b = ball(.38, '#7d7f8c', 0, .42, 0); b.scale.z = 1.4; const h = ball(.28, '#9a9caa', 0, .72, .48); const m = box(.5, .15, .1, '#2a2736', 0, .76, .7); const t = cyl(.12, .16, .8, '#4a4a55', 0, .6, -.75); t.rotation.x = -.9; return group(b, h, m, t, ball(.06, '#fff', .11, .78, .74), ball(.06, '#fff', -.11, .78, .74), ball(.05, '#1d1a26', 0, .64, .76), mesh(new THREE.ConeGeometry(.09, .18, 5), '#4a4a55', .17, 1, .44), mesh(new THREE.ConeGeometry(.09, .18, 5), '#4a4a55', -.17, 1, .44), box(.5, .04, .36, '#fffaf0', 0, .56, .86)); }
   if (kind === 'goose') { const b = ball(.38, '#fffaf0', 0, .6, 0); b.scale.z = 1.45; const n = cyl(.1, .13, .8, '#fffaf0', 0, 1.1, .42); n.rotation.x = .15; return group(b, n, ball(.17, '#fffaf0', 0, 1.52, .48), mesh(new THREE.ConeGeometry(.09, .28, 6).rotateX(Math.PI / 2), '#f0801f', 0, 1.49, .72), ball(.035, '#1d1a26', .1, 1.58, .58), ball(.035, '#1d1a26', -.1, 1.58, .58), box(.07, .3, .07, '#f0801f', .14, .14, 0), box(.07, .3, .07, '#f0801f', -.14, .14, 0)); }
+  if (kind === 'robot') { // a dinner plate with a hammer and opinions
+    const w = '#fffaf0', eye = s => { const e = ball(.17, '#ffffff', s * .19, .62, .2); e.add(ball(.08, '#1d1a26', 0, 0, .12)); return e; }, g = group(cyl(.5, .54, .2, w, 0, .17, 0, 22), cyl(.55, .55, .07, '#3f7de8', 0, .16, 0, 22), cyl(.36, .46, .12, '#d8dbe4', 0, .32, 0, 20), mesh(softBox(.62, .4, .4, .14), w, 0, .56, 0), eye(-1), eye(1), cyl(.02, .02, .3, '#7f8aa3', -.2, .88, 0), ball(.06, '#e8483f', -.2, 1.05, 0, { emissive: '#a00000' }));
+    g.hammer = group(cyl(.045, .045, .95, '#c99a5b', 0, .45, 0), mesh(softBox(.34, .3, .52, .08), '#e8483f', 0, .95, 0)); g.hammer.position.set(.38, .42, 0); g.add(g.hammer); g.jets = group(...[-1, 1].flatMap(s => [cyl(.13, .17, .4, '#8d93a8', s * .3, .34, -.46).rotateX(Math.PI / 2 - .2), (() => { const f = new THREE.Mesh(new THREE.ConeGeometry(.13, .55, 10).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffb02e' })); f.position.set(s * .3, .36, -.92); return f; })()])); g.jets.visible = false; g.add(g.jets); g.scale.setScalar(1.1); return g;
+  }
   if (kind === 'wires') { // everything you ever unplugged, standing up
     const g = new THREE.Group(), COL = ['#1d1a26', '#2a2736', '#3a3646', '#1d1a26', '#4a4458'], PLUG = ['#e8483f', '#ffd23f', '#3f7de8', '#35a853', '#fffaf0', '#e85fae']; g.limbs = [];
     const cable = (pts, r, c) => mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), 22, r, 6), c), j = a => (Math.random() - .5) * a;
@@ -259,14 +263,14 @@ export function buildWorld(scene, L) {
     if (k > .995) { if (shade < 1) { for (const [m, c] of flatOnes) m.color.copy(c); flatOnes.clear(); scene.background.copy(day); scene.fog.color.copy(day); shade = 1; } return; }
     if (!flatOnes.size) W.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshBasicMaterial && !m.userData.glow && !shared(m) && !flatOnes.has(m)) flatOnes.set(m, m.color.clone()); }); shade = k; const f = .1 + .9 * k; for (const [m, c] of flatOnes) m.color.copy(c).multiplyScalar(f); scene.background.copy(day).multiplyScalar(f); scene.fog.color.copy(scene.background);
   };
-  let ev = null, ship = 0, light = 1, cutAt = 0;
+  let ev = null, ship = 0, light = 1, cutAt = 0, gloom = false;
   return {
     L, tilt: now => (L.sway ? swayAt(L, now) * L.sway.tilt : 0),
     dispose() { scene.remove(W, hemi, sun); sun.shadow.map?.dispose(); sun.dispose(); hemi.dispose(); W.traverse(o => { o.geometry?.dispose(); if (o.isLight) o.dispose?.(); for (const m of [].concat(o.material || [])) if (!shared(m)) { m.map?.dispose(); m.dispose(); } }); },
     setWrench(p) { wrenchAt = p; }, setBoard, setBenches, setJobs, setShelf, screens,
     setCanvas(cover) { for (const s of screens) if (s.face) { if (!s.tex) { s.tex = canvasTex(140, 140, () => {}); s.face.map = s.tex; s.face.color.set('#fff'); s.face.needsUpdate = true; } s.tex.redraw((g, w) => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, w); if (cover) for (let i = 0; i < cover.length; i++) { g.fillStyle = PALETTE[+cover[i]]; g.fillRect(i % GRID * 10, Math.floor(i / GRID) * 10, 10, 10); } }); } },
     setUpgrades(u) { for (const k in ups) ups[k].visible = !!u[k]; },
-    setEvent(e) { ev = e?.kind || null; }, setShip(v) { ship = v; },
+    setGloom(v) { gloom = v; }, setEvent(e) { ev = e?.kind || null; }, setShip(v) { ship = v; },
     refreshFonts() { for (const [t, f] of posters) t.redraw(f); board.redraw(boardFn); W.traverse(o => { if (o.userData.sign) o.material.map.needsUpdate = true; }); },
     update(t, dt, npcs, eye, now = performance.now()) {
       for (const f of live) f(t, now, dt);
@@ -276,7 +280,7 @@ export function buildWorld(scene, L) {
         const far = Math.max(1, Math.hypot(j.s.x - eye.x, j.s.z - eye.z) / 7.5); if (j.sign.visible) { j.sign.scale.set(1.9 * far, .62 * far, 1); j.sign.position.set(j.s.x, 2.75 + far * .3, j.s.z); j.glass.rotation.z = j.down ? 0 : Math.floor(t) * Math.PI + Math.min(1, (t % 1) * 3) * Math.PI; }
         if (j.ready.visible) { j.ready.scale.set(1.35 * far, .57 * far, 1); j.ready.position.set(j.s.tray[0], 1.75 + far * .3 + Math.abs(Math.sin(t * 3.4)) * .18, j.s.tray[1]); }
       }
-      if (ev === 'outage' && !cutAt) cutAt = t; if (ev !== 'outage') cutAt = 0; const dying = cutAt && t - cutAt < .7 && Math.sin((t - cutAt) * 38) > .2; light += ((ev === 'outage' ? (dying ? .75 : .1) : 1) - light) * Math.min(1, dt * (dying ? 30 : 9)); darken(light); { const on = ev === 'outage' && Math.sin(t * 7) > -.1; alarm.intensity = on ? 38 : 0; bulb.material.color.set(on ? '#ff3b30' : '#5a1f1d'); } hemi.intensity = theme.hemi[2] * light; sun.intensity = theme.sun[1] * light;
+      if (ev === 'outage' && !cutAt) cutAt = t; if (ev !== 'outage') cutAt = 0; const dying = cutAt && t - cutAt < .7 && Math.sin((t - cutAt) * 38) > .2; light += ((ev === 'outage' ? (dying ? .75 : .1) : gloom ? .2 : 1) - light) * Math.min(1, dt * (dying ? 30 : 9)); darken(light); { const on = ev === 'outage' && Math.sin(t * 7) > -.1; alarm.intensity = on ? 38 : 0; bulb.material.color.set(on ? '#ff3b30' : '#5a1f1d'); } hemi.intensity = theme.hemi[2] * light; sun.intensity = theme.sun[1] * light;
       for (const l of lamps) l.material.emissiveIntensity = light; if (screens.length) for (const s of screens) if (s.m) { const j = jobs.find(j => j.s === s.s), bust = j?.bust, busy = j?.job && !j.down && !bust; s.m.emissiveIntensity = ev === 'outage' ? 0 : bust ? (Math.random() < .12 ? 0 : .8) : busy ? .35 + (Math.sin(t * 13) > 0 ? .75 : 0) : .5 + Math.sin(t * 3 + s.s.x) * .15; const look = bust ? 'bust' : busy ? 'busy' : ''; if (s.look !== look) { s.look = look; s.m.color.set(bust ? '#1b3fff' : busy ? '#ffd23f' : j.c); s.m.emissive.set(bust ? '#1b3fff' : busy ? '#ffb000' : j.c); } }
       flames.visible = ev === 'fire'; fireLight.intensity = ev === 'fire' ? 40 + Math.sin(t * 20) * 14 : 0; if (flames.visible) flames.children.forEach((f, i) => { f.scale.set(1, .7 + Math.sin(t * 11 + i * 2) * .4, 1); });
       ring.visible = ev === 'standup'; printer.rotation.y = ev === 'printer' ? Math.sin(t * 40) * .09 : 0; printer.position.y = ev === 'printer' ? Math.abs(Math.sin(t * 14)) * .25 : 0;

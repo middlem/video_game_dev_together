@@ -28,7 +28,7 @@ const STYLE = ['The client is watching.', 'Stay inside the lines. HR checks.', '
 let saved = null; // survives being knocked off the chair
 function art(root, done, info) {
   const S = 30, P = GRID * S, c = el('canvas', 'paint'), g = c.getContext('2d'), ref = el('canvas', 'ref'), pal = el('div', 'pal'), prompt = el('p', 'prompt'), side = el('div', 'artside'), wrap = el('div', 'artrow'), pct = el('b', 'pct'), meter = el('div', 'meter'), fill = el('i'); c.width = c.height = P; ref.width = ref.height = GRID; meter.append(fill, el('u')); meter.lastChild.style.left = NEED * 100 + '%';
-  let col = 0, brush = 2, down = 0, lx, ly, t0 = 0, busy = false, over = null;
+  let col = 0, brush = 1, down = 0, lx, ly, t0 = 0, busy = false, over = null;
   const match = () => { let want = 0, ok = 0, spill = 0; saved.goal.forEach((v, i) => { if (v) { want++; if (saved.cells[i] === v) ok++; } else if (saved.cells[i]) spill++; }); return ok / (want + spill); };
   const draw = () => {
     g.fillStyle = PALETTE[0]; g.fillRect(0, 0, P, P); const at = (x, y) => (x < 0 || y < 0 || x >= GRID || y >= GRID ? 0 : saved.goal[y * GRID + x]);
@@ -56,7 +56,7 @@ function art(root, done, info) {
   c.onpointerdown = e => { if (busy || !saved) return; down = e.button === 2 ? 2 : 1; c.setPointerCapture(e.pointerId); [lx, ly] = cell(e); at(e); draw(); }; c.onpointermove = e => { if (!saved) return; over = cell(e); if (down && !busy) at(e); draw(); }; c.onpointerleave = () => { over = null; if (saved) draw(); }; c.oncontextmenu = e => e.preventDefault();
   c.onpointerup = c.onpointercancel = () => { if (down && saved && match() >= .995) print(); down = 0; };
   const sw = PALETTE.map((p, i) => { const b = btn('', 'sw', () => { col = i; mark(); }); b.style.background = p; b.ariaLabel = i ? 'Color ' + i : 'Eraser'; b.title = i ? `Key ${i}` : 'Eraser (key 0)'; if (!i) b.textContent = 'x'; return b; }); pal.append(...sw.slice(1), sw[0]); const mark = () => sw.forEach((b, i) => b.classList.toggle('on', i === col));
-  const size = btn('Brush 2', 'mini', () => { brush = brush % 3 + 1; size.textContent = 'Brush ' + brush; }), go = btn('', 'go wide', print); side.append(ref, pct, meter, size); wrap.append(c, side); root.append(prompt, wrap, pal, go, el('p', 'hint', 'Keys 1-9 pick a color, 0 erases, B changes the brush. Closer matches pay better.')); next();
+  const size = btn('Brush 1', 'mini', () => { brush = brush % 3 + 1; size.textContent = 'Brush ' + brush; }), go = btn('', 'go wide', print); side.append(ref, pct, meter, size); wrap.append(c, side); root.append(prompt, wrap, pal, go, el('p', 'hint', 'Keys 1-9 pick a color, 0 erases, B changes the brush. Closer matches pay better.')); next();
   return { key(e) { if (/^[0-9]$/.test(e.key)) { col = +e.key; mark(); } if (e.code === 'KeyB' && !e.repeat) size.click(); if (e.code === 'Space') { e.preventDefault(); print(); } }, stop() { clearTimeout(root.timer); } };
 }
 

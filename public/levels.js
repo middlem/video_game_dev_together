@@ -72,6 +72,8 @@ export const LEVELS = LEVELS_RAW.map((l, n) => {
   if (l.server) spots.server = { x: l.server[0], z: l.server[1], r: 4.2 }; if (l.printer) spots.printer = { x: l.printer[0], z: l.printer[1], r: 2.2 };
   const solids = [...stations.map(s => ({ x: s.x, z: s.z, w: s.w, d: s.d, h: 1.1 })), ...benches.map(b => ({ x: b.x, z: b.z, w: b.w, d: b.d, h: 1 })), { x: l.button[0], z: l.button[1], w: 1.5, d: 1.5, h: 1 }, { x: cx, z: cz, w: 1.5, d: cl, h: 1.15 }, ...(l.server ? [{ x: l.server[0], z: l.server[1], w: 1.6, d: 3.4, h: 2.4 }] : []), ...(l.printer ? [{ x: l.printer[0], z: l.printer[1], w: 1.3, d: 1.1, h: 1.2 }] : []), ...l.solids.map(([x, z, w, d, h, look]) => ({ x, z, w, d, h, look }))];
   const maze = l.maze && buildMaze(l.maze, R); if (maze) solids.push(...maze.walls);
+  // busy: there is a desk or bench in the middle of that cell
+  if (maze) for (const h of maze.halls) h.busy = solids.some(s => Math.abs(h.x - s.x) < s.w / 2 + .5 && Math.abs(h.z - s.z) < s.d / 2 + .5);
   const rect = ([x, z, w, d, look]) => ({ x, z, w, d, look });
   return { ...l, n, kinds: [...new Set(stations.map(s => s.kind))], room: { ...R, h: HIGH }, halls: maze?.halls, entities: l.entities || {}, stations, benches, spots, solids, pits: (l.pits || []).map(rect), slicks: (l.slicks || []).map(([x, z, r]) => ({ x, z, r })), belts: (l.belts || []).map(([x, z, w, d, dx, dz, v]) => ({ x, z, w, d, dx, dz, v })), lifts: l.lifts || [], springs: l.springs || [], gloves: l.gloves || [], carts: l.carts || [], spawns: Object.entries(l.items).flatMap(([k, a]) => a.map(([x, z]) => [k, x, z])) };
 });

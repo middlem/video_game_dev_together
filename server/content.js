@@ -84,7 +84,7 @@ export function makeReview(g) {
 
 export const EVENT_TEXT = {
   fire:     ['The server is on fire', 'Code desks are down. Grab an extinguisher and press E near the rack.'],
-  outage:   ['Somebody microwaved a fork', 'Every desk is dead. Flip the breaker on the west wall.'],
+  outage:   ['Somebody microwaved a fork', 'Every desk is dead. Go rewire the breaker on the west wall.'],
   printer:  ['The printer has opinions', 'PR desks are down. Bonk the printer until it stops.'],
   investor: ['An investor is visiting', 'Look busy. Do not bonk the investor. Seriously.'],
   raccoon:  ['A raccoon is in the office', 'It steals parts. Bonk it until it drops them.'],

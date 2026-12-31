@@ -32,7 +32,7 @@ Open the game in two browser windows side by side and join the second one with t
 
 ## Controls
 
-WASD move, Space jump, click to bonk or throw, E use or place, Q drop, F job ability, 1-4 emotes, T chat, V voice, M music, Tab menu and wardrobe, Esc free the mouse or leave a desk.
+WASD move, Space jump, click to bonk or throw, E pick up, use or place, R sit at a desk, Q drop, F job ability, 1-4 emotes, T chat, V voice, M music, Tab menu and wardrobe, Esc free the mouse or leave a desk.
 
 ## The five levels
 
@@ -63,11 +63,15 @@ Everyone is a developer and can use any desk at any time. Your work hat and F ab
 4. **Box it** when the bench says READY, then slam (or throw) the box on SHIP IT.
 5. **Pay rent** when the day ends. Below zero, the level starts over.
 
-Fast deliveries and streaks earn bigger tips. Loose bugs cut your pay. Missed orders cost money.
+Fast deliveries and streaks earn bigger tips. New orders stop 50 seconds before closing. Ship the last one after that and the day ends early, with $20 for every second left. Loose bugs cut your pay. Missed orders cost money.
 
 Each day brings bigger orders, less patience and more disasters. Levels start with different parts, and some add new ones partway through. More players means more orders at once and a higher rent.
 
-Desks wear out as you use them. Below 60% reliability they can crash, which freezes whatever is compiling there. Carry the wrench over and hold E for 4 seconds to fix or service a desk. They recover a little overnight.
+Desks wear out as you use them. Below 70% reliability they can crash, rarely in the first three days of a level, more on day 4 and a lot on day 5. A crash freezes whatever is compiling there. Carry the wrench over and hold E for 4 seconds to fix or service a desk. They recover a little overnight, and the shop tells you how they will be in the morning. When the power goes out, open the breaker box and connect the matching wires.
+
+## Dares
+
+Before each day the team is offered three dares and can take one, or none. A dare makes the whole day harder and sillier, and every game shipped that day pays extra (15% to 40%). For day 1, press C before the level starts. After that they are on the results screen. Anyone can pick or change it. The list is `DARES` in `public/shared.js`.
 
 ## Changing things
 
@@ -81,6 +85,7 @@ Desks wear out as you use them. Below 60% reliability they can crash, which free
 | More desk games: code, art, sound | `public/js/minigames2.js` |
 | More desk games: hype, design, QA | `public/js/minigames3.js` |
 | Pictures to paint at the art desk | `public/js/pictures.js` |
+| The breaker box wires | `public/js/wiring.js` |
 | Blob physics for the design desk | `public/js/blobs.js` |
 | Characters, hats, mustaches | `public/js/avatar.js` |
 | Desks, benches, monitor, upgrades | `public/js/world.js` |
