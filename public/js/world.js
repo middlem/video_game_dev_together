@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { TRAY_H, WEAR, TRACKS, PALETTE, GRID } from '../shared.js';
 import { swayAt } from '../levels.js';
-import { buildShell, solidModel, THEMES } from './places.js';
+import { buildShell, solidModel, flicker, THEMES } from './places.js';
 
 const grad = new THREE.DataTexture(new Uint8Array([120, 190, 255]), 3, 1, THREE.RedFormat); grad.needsUpdate = true;
 const mats = new Map();
@@ -124,7 +124,7 @@ export function npcModel(kind) {
 }
 
 // ---------- a level ----------
-export function buildWorld(scene, L) {
+export function buildWorld(scene, L, nameOf) {
   const theme = THEMES[L.theme], { stations: STATIONS, spots: SPOTS, benches: BENCHES, solids: SOLIDS, room: ROOM, nooks } = L, B = SPOTS.button;
   scene.background = new THREE.Color(theme.sky); scene.fog = new THREE.Fog(theme.sky, ...theme.haze);
   const hemi = new THREE.HemisphereLight(...theme.hemi), sun = new THREE.DirectionalLight(...theme.sun);
@@ -147,7 +147,7 @@ export function buildWorld(scene, L) {
   const setBoard = st => {
     boardFn = (g, w, h) => {
       g.fillStyle = '#10242c'; g.fillRect(0, 0, w, h); g.textAlign = 'left'; g.textBaseline = 'alphabetic'; const Q = st.orders || [];
-      if (st.phase !== 'crunch') { g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = `150px ${HEAD}`; g.fillText(st.phase === 'lobby' ? L.name.toUpperCase() : 'CLOSED FOR THE NIGHT', w / 2, 210); g.font = `700 58px ${BODY}`; g.fillStyle = '#fffaf0'; g.fillText(st.phase === 'launch' ? 'Please stop calling' : 'Press Enter to open the studio', w / 2, 320); return; }
+      if (st.phase !== 'crunch') { g.fillStyle = '#ffd23f'; g.textAlign = 'center'; g.font = `150px ${HEAD}`; g.fillText(st.phase === 'lobby' ? L.name.toUpperCase() : 'CLOSED FOR THE NIGHT', w / 2, 210); g.font = `700 58px ${BODY}`; g.fillStyle = '#fffaf0'; g.fillText(st.phase === 'launch' ? 'Please stop calling' : L.dev ? 'Press Enter to leave' : 'Press Enter to open the studio', w / 2, 320); return; }
       if (!Q.length) { g.fillStyle = '#5fb8b0'; g.textAlign = 'center'; g.font = `110px ${HEAD}`; g.fillText('No orders. Look busy.', w / 2, 240); return; }
       const cw = Math.min(460, (w - 24) / Q.length); Q.forEach((o, i) => {
         const x = 16 + i * cw, W2 = cw - 16, f = Math.max(0, o.left / o.wait), b = (st.benches || []).find(b => b.order === o.id), on = [...(b?.parts || [])]; g.fillStyle = '#fffaf0'; g.beginPath(); g.roundRect(x, 16, W2, h - 32, 18); g.fill(); g.fillStyle = f > .5 ? '#35a853' : f > .25 ? '#f0a11f' : '#e8483f'; g.fillRect(x, h - 58, W2 * f, 42);
@@ -206,7 +206,7 @@ export function buildWorld(scene, L) {
       if (s.kind === 'pr') { g.add(box(.35, .16, .3, '#e8483f', -.9, 1.16, -.1), box(.45, .1, .12, '#e8483f', -.9, 1.29, -.1)); }
       seatOf(g);
     }
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, .5), new THREE.MeshBasicMaterial({ map: canvasTex(192, 64, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fffaf0'; x.font = `44px ${HEAD}`; x.textAlign = 'center'; x.fillText(LAB[s.kind], w / 2, 48); }), side: THREE.DoubleSide })); if (s.kind === 'produce') { sign.position.set(0, .55, -.45); sign.scale.setScalar(.85); } else sign.position.set(0, 3.1, .1); sign.rotation.y = Math.PI; g.add(sign); sign.userData.sign = true; deskSigns.push([sign, s]);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(L.dev ? 3.6 : 1.5, .5), new THREE.MeshBasicMaterial({ map: canvasTex(L.dev ? 460 : 192, 64, (x, w, h) => { x.fillStyle = c; x.fillRect(0, 0, w, h); x.fillStyle = '#fffaf0'; x.font = `44px ${HEAD}`; x.textAlign = 'center'; x.fillText(L.dev ? nameOf(s) : LAB[s.kind], w / 2, 48, w - 16); }), side: THREE.DoubleSide })); if (s.kind === 'produce' && !L.dev) { sign.position.set(0, .55, -.45); sign.scale.setScalar(.85); } else sign.position.set(0, 3.1, .1); sign.rotation.y = Math.PI; g.add(sign); sign.userData.sign = true; deskSigns.push([sign, s]);
   }
   for (const s of SOLIDS) if (s.look) W.add(solidModel(s, trim));
 
@@ -263,9 +263,9 @@ export function buildWorld(scene, L) {
     if (k > .995) { if (shade < 1) { for (const [m, c] of flatOnes) m.color.copy(c); flatOnes.clear(); scene.background.copy(day); scene.fog.color.copy(day); shade = 1; } return; }
     if (!flatOnes.size) W.traverse(o => { for (const m of [].concat(o.material || [])) if (m.isMeshBasicMaterial && !m.userData.glow && !shared(m) && !flatOnes.has(m)) flatOnes.set(m, m.color.clone()); }); shade = k; const f = .1 + .9 * k; for (const [m, c] of flatOnes) m.color.copy(c).multiplyScalar(f); scene.background.copy(day).multiplyScalar(f); scene.fog.color.copy(scene.background);
   };
-  let ev = null, ship = 0, light = 1, cutAt = 0, gloom = false;
+  let ev = null, ship = 0, light = 1, cutAt = 0, gloom = false, dipped = false; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
-    L, tilt: now => (L.sway ? swayAt(L, now) * L.sway.tilt : 0),
+    L, get light() { return ev === 'outage' ? 0 : dipped ? light : 1; }, tilt: now => (L.sway ? swayAt(L, now) * L.sway.tilt : 0),
     dispose() { scene.remove(W, hemi, sun); sun.shadow.map?.dispose(); sun.dispose(); hemi.dispose(); W.traverse(o => { o.geometry?.dispose(); if (o.isLight) o.dispose?.(); for (const m of [].concat(o.material || [])) if (!shared(m)) { m.map?.dispose(); m.dispose(); } }); },
     setWrench(p) { wrenchAt = p; }, setBoard, setBenches, setJobs, setShelf, screens,
     setCanvas(cover) { for (const s of screens) if (s.face) { if (!s.tex) { s.tex = canvasTex(140, 140, () => {}); s.face.map = s.tex; s.face.color.set('#fff'); s.face.needsUpdate = true; } s.tex.redraw((g, w) => { g.fillStyle = '#fffaf0'; g.fillRect(0, 0, w, w); if (cover) for (let i = 0; i < cover.length; i++) { g.fillStyle = PALETTE[+cover[i]]; g.fillRect(i % GRID * 10, Math.floor(i / GRID) * 10, 10, 10); } }); } },
@@ -280,7 +280,7 @@ export function buildWorld(scene, L) {
         const far = Math.max(1, Math.hypot(j.s.x - eye.x, j.s.z - eye.z) / 7.5); if (j.sign.visible) { j.sign.scale.set(1.9 * far, .62 * far, 1); j.sign.position.set(j.s.x, 2.75 + far * .3, j.s.z); j.glass.rotation.z = j.down ? 0 : Math.floor(t) * Math.PI + Math.min(1, (t % 1) * 3) * Math.PI; }
         if (j.ready.visible) { j.ready.scale.set(1.35 * far, .57 * far, 1); j.ready.position.set(j.s.tray[0], 1.75 + far * .3 + Math.abs(Math.sin(t * 3.4)) * .18, j.s.tray[1]); }
       }
-      if (ev === 'outage' && !cutAt) cutAt = t; if (ev !== 'outage') cutAt = 0; const dying = cutAt && t - cutAt < .7 && Math.sin((t - cutAt) * 38) > .2; light += ((ev === 'outage' ? (dying ? .75 : .1) : gloom ? .2 : 1) - light) * Math.min(1, dt * (dying ? 30 : 9)); darken(light); { const on = ev === 'outage' && Math.sin(t * 7) > -.1; alarm.intensity = on ? 38 : 0; bulb.material.color.set(on ? '#ff3b30' : '#5a1f1d'); } hemi.intensity = theme.hemi[2] * light; sun.intensity = theme.sun[1] * light;
+      if (ev === 'outage' && !cutAt) cutAt = t; if (ev !== 'outage') cutAt = 0; const dying = cutAt && t - cutAt < .7 && Math.sin((t - cutAt) * 18) > .2; light += ((ev === 'outage' ? (dying ? .75 : .1) : gloom ? .2 : 1) - light) * Math.min(1, dt * (dying ? 30 : 9)); const dip = L.halls && ev !== 'outage' && !still ? flicker(now) : 1; if (dip < 1 || dipped) { light = dip * (gloom ? .2 : 1); dipped = dip < 1; } darken(light); { const on = ev === 'outage' && Math.sin(t * 7) > -.1; alarm.intensity = on ? 38 : 0; bulb.material.color.set(on ? '#ff3b30' : '#5a1f1d'); } hemi.intensity = theme.hemi[2] * light; sun.intensity = theme.sun[1] * light;
       for (const l of lamps) l.material.emissiveIntensity = light; if (screens.length) for (const s of screens) if (s.m) { const j = jobs.find(j => j.s === s.s), bust = j?.bust, busy = j?.job && !j.down && !bust; s.m.emissiveIntensity = ev === 'outage' ? 0 : bust ? (Math.random() < .12 ? 0 : .8) : busy ? .35 + (Math.sin(t * 13) > 0 ? .75 : 0) : .5 + Math.sin(t * 3 + s.s.x) * .15; const look = bust ? 'bust' : busy ? 'busy' : ''; if (s.look !== look) { s.look = look; s.m.color.set(bust ? '#1b3fff' : busy ? '#ffd23f' : j.c); s.m.emissive.set(bust ? '#1b3fff' : busy ? '#ffb000' : j.c); } }
       flames.visible = ev === 'fire'; fireLight.intensity = ev === 'fire' ? 40 + Math.sin(t * 20) * 14 : 0; if (flames.visible) flames.children.forEach((f, i) => { f.scale.set(1, .7 + Math.sin(t * 11 + i * 2) * .4, 1); });
       ring.visible = ev === 'standup'; printer.rotation.y = ev === 'printer' ? Math.sin(t * 40) * .09 : 0; printer.position.y = ev === 'printer' ? Math.abs(Math.sin(t * 14)) * .25 : 0;

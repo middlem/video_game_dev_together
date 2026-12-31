@@ -4,6 +4,7 @@ import { audio } from './audio.js';
 import { picture, scramble } from './pictures.js';
 import { Blobs } from './blobs.js';
 import { brackets, review, mixer, misprint, memory, longNote } from './minigames2.js';
+import { prompts, trace, piano, chant, platformer, dodge } from './minigames4.js';
 import { dance, modChat, seesaw, emails, oddOne, speedrun } from './minigames3.js';
 const pick = a => a[Math.floor(Math.random() * a.length)], shuffle = a => [...a].sort(() => Math.random() - .5);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -23,13 +24,22 @@ function code(root, done, info) {
   } };
 }
 
-// ---------- Artist: paint the tinted silhouette. NEED is the match that prints it, 100% makes it a masterpiece ----------
-const STYLE = ['The client is watching.', 'Stay inside the lines. HR checks.', 'Make it pop.', 'Exactly like the reference, but better.', 'The printer is warming up.', 'Legal has approved these colors.', 'No creativity, please.'], NEED = .6;
+// Split a picture into the sections the paint bucket fills. Touching cells of one color belong together (corners count).
+// Crumbs of up to 3 cells join the other crumbs of their color, so nobody has to hunt for single pixels.
+export function sections(goal) {
+  const id = Array(goal.length).fill(-1), crumbs = {}; let n = 0;
+  goal.forEach((v, i) => {
+    if (!v || id[i] >= 0) return; const list = [i]; id[i] = n; for (const k of list) { const x = k % GRID, y = Math.floor(k / GRID); for (let dy = -1; dy < 2; dy++) for (let dx = -1; dx < 2; dx++) { const X = x + dx, Y = y + dy, q = Y * GRID + X; if (X >= 0 && Y >= 0 && X < GRID && Y < GRID && id[q] < 0 && goal[q] === v) { id[q] = n; list.push(q); } } }
+    if (list.length < 4) { if (crumbs[v] !== undefined) { for (const k of list) id[k] = crumbs[v]; return; } crumbs[v] = n; } n++;
+  }); return id;
+}
+// ---------- Artist: fill the sections of the tinted silhouette. It prints once every section has its right color; each wrong fill costs a little quality ----------
+const STYLE = ['The client is watching.', 'Stay inside the lines. HR checks.', 'Make it pop.', 'Exactly like the reference, but better.', 'The printer is warming up.', 'Legal has approved these colors.', 'No creativity, please.'];
 let saved = null; // survives being knocked off the chair
 function art(root, done, info) {
-  const S = 30, P = GRID * S, c = el('canvas', 'paint'), g = c.getContext('2d'), ref = el('canvas', 'ref'), pal = el('div', 'pal'), prompt = el('p', 'prompt'), side = el('div', 'artside'), wrap = el('div', 'artrow'), pct = el('b', 'pct'), meter = el('div', 'meter'), fill = el('i'); c.width = c.height = P; ref.width = ref.height = GRID; meter.append(fill, el('u')); meter.lastChild.style.left = NEED * 100 + '%';
-  let col = 0, brush = 1, down = 0, lx, ly, t0 = 0, busy = false, over = null;
-  const match = () => { let want = 0, ok = 0, spill = 0; saved.goal.forEach((v, i) => { if (v) { want++; if (saved.cells[i] === v) ok++; } else if (saved.cells[i]) spill++; }); return ok / (want + spill); };
+  const S = 30, P = GRID * S, c = el('canvas', 'paint'), g = c.getContext('2d'), ref = el('canvas', 'ref'), pal = el('div', 'pal'), prompt = el('p', 'prompt'), side = el('div', 'artside'), wrap = el('div', 'artrow'), pct = el('b', 'pct'), meter = el('div', 'meter'), fill = el('i'); c.width = c.height = P; ref.width = ref.height = GRID; meter.append(fill);
+  let col = 0, t0 = 0, busy = false, over = -1;
+  const count = () => { const all = new Set(saved.id.filter(k => k >= 0)), left = new Set(saved.id.filter((k, i) => k >= 0 && saved.cells[i] !== saved.goal[i])); return [all.size - left.size, all.size]; };
   const draw = () => {
     g.fillStyle = PALETTE[0]; g.fillRect(0, 0, P, P); const at = (x, y) => (x < 0 || y < 0 || x >= GRID || y >= GRID ? 0 : saved.goal[y * GRID + x]);
     for (let y = 0; y < GRID; y++) for (let x = 0; x < GRID; x++) {
@@ -38,26 +48,26 @@ function art(root, done, info) {
       else if (w) { g.globalAlpha = .3; g.fillStyle = PALETTE[w]; g.fillRect(x * S, y * S, S, S); g.globalAlpha = 1; }
     }
     g.strokeStyle = 'rgba(29,26,38,.55)'; g.lineWidth = 2; g.beginPath(); for (let y = 0; y <= GRID; y++) for (let x = 0; x <= GRID; x++) { if (at(x, y) !== at(x - 1, y)) { g.moveTo(x * S, y * S); g.lineTo(x * S, y * S + S); } if (at(x, y) !== at(x, y - 1)) { g.moveTo(x * S, y * S); g.lineTo(x * S + S, y * S); } } g.stroke();
-    if (over) { const o = Math.floor((brush - 1) / 2); g.strokeStyle = '#1d1a26'; g.lineWidth = 3; g.strokeRect((over[0] - o) * S, (over[1] - o) * S, brush * S, brush * S); }
-    const m = match(); pct.textContent = Math.floor(m * 100) + '%'; fill.style.width = m * 100 + '%'; meter.classList.toggle('ok', m >= NEED); go.disabled = m < NEED || busy; go.textContent = m >= NEED ? 'Print it' : `Match ${Math.round(NEED * 100)}% to print`;
+    if (over >= 0) { const id = saved.id, inn = (x, y) => x >= 0 && y >= 0 && x < GRID && y < GRID && id[y * GRID + x] === over; g.fillStyle = PALETTE[col]; g.globalAlpha = .45; id.forEach((v, i) => { if (v === over && saved.cells[i] !== col) g.fillRect(i % GRID * S, Math.floor(i / GRID) * S, S, S); }); g.globalAlpha = 1; g.strokeStyle = '#1d1a26'; g.lineWidth = 5; g.beginPath(); for (let y = 0; y <= GRID; y++) for (let x = 0; x <= GRID; x++) { if (inn(x, y) !== inn(x - 1, y)) { g.moveTo(x * S, y * S); g.lineTo(x * S, y * S + S); } if (inn(x, y) !== inn(x, y - 1)) { g.moveTo(x * S, y * S); g.lineTo(x * S + S, y * S); } } g.stroke(); }
+    const [ok, all] = count(); pct.textContent = `${ok} of ${all}`; fill.style.width = ok / all * 100 + '%'; meter.classList.toggle('ok', ok === all);
   };
   const next = () => {
-    if (!saved) { const o = info(); saved = { goal: scramble(picture(o.topic)), cells: Array(GRID * GRID).fill(0), title: o.title }; } busy = false; t0 = performance.now(); prompt.textContent = `"${saved.title}". ${pick(STYLE)}`;
+    if (!saved) { const o = info(); saved = { goal: scramble(picture(o.topic)), cells: Array(GRID * GRID).fill(0), title: o.title }; saved.id = sections(saved.goal); } busy = false; t0 = performance.now(); prompt.textContent = `"${saved.title}". ${pick(STYLE)}`;
     const r = ref.getContext('2d'); saved.goal.forEach((v, i) => { r.fillStyle = PALETTE[v]; r.fillRect(i % GRID, Math.floor(i / GRID), 1, 1); });
-    const uses = [...new Set(saved.goal)].filter(v => v); col = uses.sort((a, b) => saved.goal.filter(v => v === b).length - saved.goal.filter(v => v === a).length)[0]; sw.forEach((b, i) => b.classList.toggle('used', uses.includes(i))); mark(); draw();
+    const uses = [...new Set(saved.goal)].filter(v => v); col = uses.sort((a, b) => saved.goal.filter(v => v === b).length - saved.goal.filter(v => v === a).length)[0]; sw.forEach((b, i) => b.classList.toggle('used', uses.includes(i))); over = -1; mark();
   };
   const print = () => {
-    const m = match(); if (busy || m < NEED) return; const wait = 4100 - (performance.now() - t0); busy = true; go.disabled = true;
-    setTimeout(() => { const bg = pick([4, 6, 8, 3, 7, 5].filter(v => !saved.goal.includes(v))) || 0; done({ q: Math.min(1, .55 + (m - NEED) / (1 - NEED) * .45), art: saved.cells.map(v => v || bg).join('') }); audio.play('good'); prompt.textContent = m >= .995 ? 'Flawless. The client wants it bigger.' : m > .9 ? 'Beautiful. Ship it.' : 'Close enough. Nobody will zoom in.'; saved = null; root.timer = setTimeout(next, 700); }, Math.max(0, wait));
+    if (busy) return; const wait = 4100 - (performance.now() - t0), slips = saved.slips || 0; busy = true;
+    setTimeout(() => { const bg = pick([4, 6, 8, 3, 7, 5].filter(v => !saved.goal.includes(v))) || 0; done({ q: Math.max(.6, 1 - slips * .08), art: saved.cells.map(v => v || bg).join('') }); audio.play('good'); prompt.textContent = !slips ? 'Flawless. The client wants it bigger.' : slips < 3 ? 'Beautiful. Ship it.' : 'Close enough. Nobody saw the first six tries.'; saved = null; root.timer = setTimeout(next, 700); }, Math.max(0, wait));
   };
-  const dab = (x, y, v) => { const o = Math.floor((brush - 1) / 2); for (let dy = 0; dy < brush; dy++) for (let dx = 0; dx < brush; dx++) { const X = x - o + dx, Y = y - o + dy; if (X >= 0 && Y >= 0 && X < GRID && Y < GRID) saved.cells[Y * GRID + X] = v; } };
-  const cell = e => { const r = c.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * GRID), Math.floor((e.clientY - r.top) / r.height * GRID)]; };
-  const at = e => { const [x, y] = cell(e), n = Math.max(1, Math.abs(x - lx), Math.abs(y - ly)); for (let i = 0; i <= n; i++) dab(Math.round(lx + (x - lx) * i / n), Math.round(ly + (y - ly) * i / n), down === 2 ? 0 : col); lx = x; ly = y; };
-  c.onpointerdown = e => { if (busy || !saved) return; down = e.button === 2 ? 2 : 1; c.setPointerCapture(e.pointerId); [lx, ly] = cell(e); at(e); draw(); }; c.onpointermove = e => { if (!saved) return; over = cell(e); if (down && !busy) at(e); draw(); }; c.onpointerleave = () => { over = null; if (saved) draw(); }; c.oncontextmenu = e => e.preventDefault();
-  c.onpointerup = c.onpointercancel = () => { if (down && saved && match() >= .995) print(); down = 0; };
-  const sw = PALETTE.map((p, i) => { const b = btn('', 'sw', () => { col = i; mark(); }); b.style.background = p; b.ariaLabel = i ? 'Color ' + i : 'Eraser'; b.title = i ? `Key ${i}` : 'Eraser (key 0)'; if (!i) b.textContent = 'x'; return b; }); pal.append(...sw.slice(1), sw[0]); const mark = () => sw.forEach((b, i) => b.classList.toggle('on', i === col));
-  const size = btn('Brush 1', 'mini', () => { brush = brush % 3 + 1; size.textContent = 'Brush ' + brush; }), go = btn('', 'go wide', print); side.append(ref, pct, meter, size); wrap.append(c, side); root.append(prompt, wrap, pal, go, el('p', 'hint', 'Keys 1-9 pick a color, 0 erases, B changes the brush. Closer matches pay better.')); next();
-  return { key(e) { if (/^[0-9]$/.test(e.key)) { col = +e.key; mark(); } if (e.code === 'KeyB' && !e.repeat) size.click(); if (e.code === 'Space') { e.preventDefault(); print(); } }, stop() { clearTimeout(root.timer); } };
+  const at = e => { const r = c.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * GRID), y = Math.floor((e.clientY - r.top) / r.height * GRID); return x < 0 || y < 0 || x >= GRID || y >= GRID ? -1 : saved.id[y * GRID + x]; };
+  c.onpointerdown = e => {
+    if (busy || !saved) return; const k = at(e), v = e.button === 2 ? 0 : col; if (k < 0) return; let right = true; saved.id.forEach((q, i) => { if (q === k) { saved.cells[i] = v; if (saved.goal[i] !== v) right = false; } }); if (!right && v) saved.slips = (saved.slips || 0) + 1; audio.play(right ? 'splash' : v ? 'wrong' : 'tick', right ? .45 : 1); draw(); const [n, all] = count(); if (n === all) print();
+  };
+  c.onpointermove = e => { if (!saved) return; const k = at(e); if (k !== over) { over = k; draw(); } }; c.onpointerleave = () => { over = -1; if (saved) draw(); }; c.oncontextmenu = e => e.preventDefault();
+  const sw = PALETTE.map((p, i) => { const b = btn('', 'sw', () => { col = i; mark(); }); b.style.background = p; b.ariaLabel = i ? 'Color ' + i : 'Eraser'; b.title = i ? `Key ${i}` : 'Eraser (key 0)'; if (!i) b.textContent = 'x'; return b; }); pal.append(...sw.slice(1), sw[0]); const mark = () => { sw.forEach((b, i) => b.classList.toggle('on', i === col)); if (saved) draw(); };
+  side.append(ref, pct, meter); wrap.append(c, side); root.append(prompt, wrap, pal, el('p', 'hint', 'Pick a color, then click a section to fill it. Keys 1-9 pick colors, 0 erases. It prints when every section is right. Wrong colors cost a little quality.')); next();
+  return { key(e) { if (/^[0-9]$/.test(e.key)) { col = +e.key; mark(); } if (e.code === 'Space') e.preventDefault(); }, stop() { clearTimeout(root.timer); }, peek: () => saved && !busy && ({ id: saved.id, goal: saved.goal, cells: saved.cells }) };
 }
 
 // ---------- Sound: mouth noises, four lanes ----------
@@ -186,20 +196,22 @@ function produce(root, done, info) {
 }
 
 // ---------- QA: chase bug cards around a broken build, leave the features alone ----------
-const HUNT = { bugs: 8, secs: 15, onScreen: 3, features: 3, speed: 205 };   // bugs to file, time limit, how many roam at once
+// Bug Hunt by difficulty (1 to 6): bugs to file, time limit, how many roam at once, blue features in the way, speed
+const hunt = d => ({ bugs: 9 + Math.floor(d / 2), secs: 16 + Math.floor(d / 2), onScreen: d < 3 ? 3 : 4, features: 4 + Math.floor(d / 2), speed: 230 + d * 4 });
 const BUGS = ['no floor', 'T-pose', 'two heads', 'crash', 'NaN gold', 'evil cow', 'no jaw', 'lag', 'void', 'door eats you', 'flying cop', 'moon fell', 'legs?', 'horse x99'], FEATS = ['jumping', 'hats', 'main menu', 'the horse', 'the plot', 'saving', 'pet dog', 'credits'];
 const QUIRKS = ['run', 'run', 'dodge', 'dodge', 'dodge', 'warp', 'split', 'liar'];    // each bug in a round gets one of these
-function qa(root, done) {
-  const W = 420, H = 310, c = el('canvas', 'field'), g = c.getContext('2d'), head = el('p', 'prompt'), info = el('div', 'hunt'), count = el('b'), bar = el('div', 'meter'), fill = el('i'); c.width = W; c.height = H; bar.append(fill); info.append(count, bar); root.append(head, info, c, el('p', 'hint', 'Click the red bugs. Leave the blue features alone. Some bugs dodge, teleport, split in two, or pretend to be features.'));
+function qa(root, done, info) {
+  let HUNT;
+  const W = 420, H = 310, c = el('canvas', 'field'), g = c.getContext('2d'), head = el('p', 'prompt'), row = el('div', 'hunt'), count = el('b'), bar = el('div', 'meter'), fill = el('i'); c.width = W; c.height = H; bar.append(fill); row.append(count, bar); root.append(head, row, c, el('p', 'hint', 'Click the red bugs. Leave the blue features alone. Some bugs dodge, teleport, split in two, or pretend to be features.'));
   let cards, queue, filed, wrong, left, over, streak, marks = [], mouse = [-99, -99], raf, last = performance.now(), t = 0, build = 0, nextT; const R = (a, b) => a + Math.random() * (b - a);
   const add = (bug, quirk, x, y, small) => { const a = R(0, 6.28), v = HUNT.speed * R(.8, 1.25) * (bug ? 1 : .6) * (small ? 1.25 : 1), k = small ? .72 : 1; cards.push({ bug, quirk, x: x ?? R(60, W - 60), y: y ?? R(40, H - 40), vx: Math.cos(a) * v, vy: Math.sin(a) * v, v, w: 92 * k, h: 42 * k, k, text: pick(bug ? BUGS : FEATS), born: t, warp: t + R(.8, 1.3), dash: 0, small }); };
-  const start = () => { cards = c.cards = []; queue = shuffle(QUIRKS).slice(0, HUNT.bugs); filed = wrong = streak = 0; left = HUNT.secs; over = false; head.textContent = `Build 0.0.${++build}: ${pick(['"fully tested"', '"it is fine"', 'nobody ran this', 'do not show the publisher', 'compiled by accident'])}`; for (let i = 0; i < HUNT.features; i++) add(false); }; start();
+  const start = () => { cards = c.cards = []; HUNT = hunt(Math.max(1, Math.min(6, info().day || 3))); queue = shuffle([...QUIRKS, ...shuffle(['dodge', 'warp', 'split', 'liar'])].slice(0, HUNT.bugs)); filed = wrong = streak = 0; left = HUNT.secs; over = false; head.textContent = `Build 0.0.${++build}: ${pick(['"fully tested"', '"it is fine"', 'nobody ran this', 'do not show the publisher', 'compiled by accident'])}`; for (let i = 0; i < HUNT.features; i++) add(false); }; start();
   const say = (x, y, text, col) => marks.push({ x, y, text, col, t });
   const finish = win => { over = true; const q = win ? .7 + .3 * Math.min(1, left / (HUNT.secs * .6)) : filed / HUNT.bugs * .7; done({ q: Math.max(0, q - wrong * .06) }); audio.play(win ? 'good' : 'wrong'); head.textContent = win ? pick(['Every bug filed. All closed as "works on my machine".', 'Spotless. The programmers are furious.', 'Build approved. Blame transferred.']) : filed >= 3 ? 'Out of time. The rest are features now.' : 'The bugs are testing you.'; nextT = setTimeout(start, 1100); };
   const look = o => o.bug && (o.quirk !== 'liar' || (t - o.born) % 1 < .42); // liars flash their true colors
   c.onpointermove = e => { const r = c.getBoundingClientRect(); mouse = [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H]; }; c.onpointerleave = () => { mouse = [-99, -99]; };
   c.onpointerdown = e => {
-    c.onpointermove(e); if (over) return; const [x, y] = mouse, o = [...cards].reverse().sort((a, b) => b.bug - a.bug).find(o => Math.abs(o.x - x) < o.w / 2 + 7 && Math.abs(o.y - y) < o.h / 2 + 7);
+    c.onpointermove(e); if (over) return; const [x, y] = mouse, o = [...cards].reverse().sort((a, b) => b.bug - a.bug).find(o => Math.abs(o.x - x) < o.w / 2 + 4 && Math.abs(o.y - y) < o.h / 2 + 4);
     if (!o) { streak = 0; say(x, y, 'miss', '#8d8a96'); audio.play('tick'); return; }
     if (!o.bug) { wrong++; streak = 0; filed = Math.max(0, filed - 1); queue.push('run'); say(o.x, o.y, pick(['That was the plot!', 'People liked that!', 'On purpose!!']), '#5fa0ff'); audio.play('wrong'); cards.splice(cards.indexOf(o), 1); add(false); return; }
     cards.splice(cards.indexOf(o), 1);
@@ -235,8 +247,9 @@ function qa(root, done) {
 // Every desk has a few games. The server picks a random one for each part (`force`) and the desk keeps it until that part is done.
 // Practising outside a working day just picks at random. If you add or remove games, keep DESK_GAMES in shared.js in step.
 const GAMES = {
-  code: [['Terminal of Regret', code], ['Bracket Panic', brackets], ['Code Review', review]], art: [['Box Art Department', art], ['Paint Mixer', mixer], ['Misprints', misprint]], sound: [['Mouth Noise Booth', sound], ['Repeat After Me', memory], ['One Long Note', longNote]],
-  pr: [['Hype Department', pr], ['Hype Dance', dance], ['Mod the Chat', modChat]], produce: [['Feature Tower', produce], ['Office Politics', seesaw], ['Kevin\'s Emails', emails]], qa: [['Bug Hunt', qa], ['Odd One Out', oddOne], ['Speedrun Test', speedrun]],
+  code: [['Terminal of Regret', code], ['Bracket Panic', brackets], ['Code Review', review], ['Prompt Engineer', prompts]], art: [['Box Art Department', art], ['Paint Mixer', mixer], ['Misprints', misprint], ['Trace the Line', trace]], sound: [['Mouth Noise Booth', sound], ['Repeat After Me', memory], ['One Long Note', longNote], ['Tiny Piano', piano]],
+  pr: [['Hype Department', pr], ['Hype Dance', dance], ['Mod the Chat', modChat], ['Hype Chant', chant]], produce: [['Feature Tower', produce], ['Office Politics', seesaw], ['Kevin\'s Emails', emails], ['Ten Second Platformer', platformer]], qa: [['Bug Hunt', qa], ['Odd One Out', oddOne], ['Speedrun Test', speedrun], ['Bug Avoidance', dodge]],
 };
+export const gameName = (kind, n) => GAMES[kind][n]?.[0] || '?';
 const lastGame = {};
 export function startGame(kind, root, done, info, force) { root.replaceChildren(); const list = GAMES[kind], n = force != null ? force % list.length : pick(list.map((_, i) => i).filter(i => i !== lastGame[kind])); lastGame[kind] = n; return { title: list[n][0], stop() {}, ...list[n][1](root, done, info) }; }

@@ -30,6 +30,10 @@ The studio is saved each time you beat a level, and every player's browser keeps
 
 Open the game in two browser windows side by side and join the second one with the room code. Keep both visible, because browsers pause hidden windows. You control whichever window you click.
 
+## Testing the mini games
+
+Press T and type `devroom` before a level starts. You get one desk for every mini game, each with its name over it. Z and X change the difficulty (1 to 6), your score and time show after each round, and nothing is saved. Press Enter to leave.
+
 ## Controls
 
 WASD move, Space jump, click to bonk or throw, E pick up, use or place, R sit at a desk, Q drop, F job ability, 1-4 emotes, T chat, V voice, M music, Tab menu and wardrobe, Esc free the mouse or leave a desk.
@@ -55,7 +59,7 @@ Before a level starts, press Z and X to change level. Your browser remembers how
 Everyone is a developer and can use any desk at any time. Your work hat and F ability follow the desk you last used.
 
 1. **Orders** appear on the big monitor and along the top of your screen, each with a timer and a list of parts.
-2. **Make parts** at the desks: Code, Art, Sound, Hype, Design, QA. Each desk has three games and gives you a random one per part. The desk sticks with it until the part is done, even if someone else sits down. When you finish a task the desk compiles by itself for 10 to 15 seconds, then the part lands on the tray beside it. Go start something else meanwhile. Upgrades make compiling faster.
+2. **Make parts** at the desks: Code, Art, Sound, Hype, Design, QA. Each desk has four games and gives you a random one per part. The desk sticks with it until the part is done, even if someone else sits down. When you finish a task the desk compiles by itself for 10 to 15 seconds, then the part lands on the tray beside it. Go start something else meanwhile. Upgrades make compiling faster.
 3. **Combine them** on a yellow bench. Carry parts there, or click to throw them. Throws curve toward benches and free-handed teammates, who catch them.
    Running into a coworker bounces you both. Getting bonked, tackled or hit by a bug makes you drop things.
    Bugs carry off parts left on the floor. Bonk the bug, or grab the part straight off its back.
@@ -84,6 +88,7 @@ Before each day the team is offered three dares and can take one, or none. A dar
 | First game for each desk, and the `GAMES` list that picks one | `public/js/minigames.js` |
 | More desk games: code, art, sound | `public/js/minigames2.js` |
 | More desk games: hype, design, QA | `public/js/minigames3.js` |
+| The fourth game for every desk: prompts, tracing, piano, chant, platformer, dodging | `public/js/minigames4.js` |
 | Pictures to paint at the art desk | `public/js/pictures.js` |
 | The breaker box wires | `public/js/wiring.js` |
 | Blob physics for the design desk | `public/js/blobs.js` |

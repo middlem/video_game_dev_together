@@ -1,16 +1,19 @@
 // Every sound is synthesised, including the elevator music.
-let hum = null, ctx, master, musicBus, noiseBuf, musicOn = true, tempo = 1, vol = .7;
+const BUZZ = .17;          // how loud the lights are in the secret level
+let hum = null, hush = false, ctx, master, musicBus, noiseBuf, musicOn = true, tempo = 1, vol = .7;
 export const audio = {
   start() {
     if (ctx) return ctx.resume(); const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ctx = new AC();
-    master = ctx.createGain(); master.gain.value = vol; const c = ctx.createDynamicsCompressor(); master.connect(c).connect(ctx.destination); musicBus = ctx.createGain(); musicBus.gain.value = .2; musicBus.connect(master);
+    master = ctx.createGain(); master.gain.value = vol; const c = ctx.createDynamicsCompressor(); master.connect(c).connect(ctx.destination); musicBus = ctx.createGain(); musicBus.gain.value = musicOn && !hush ? .2 : 0; musicBus.connect(master);
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     next = ctx.currentTime + .1; setInterval(muzak, 90);
   },
   get ctx() { return ctx; }, volume(v) { vol = v; if (master) master.gain.value = v; },
-  // The lights in the secret level
-  hum(on) { if (hum) { hum.stop(); hum = null; } if (!on || !ctx) return; const g = ctx.createGain(), a = [[120, .05], [240, .022], [361, .009]].map(([f, v]) => { const o = ctx.createOscillator(), k = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; k.gain.value = v * .4; o.connect(k).connect(g); o.start(); return o; }); g.connect(master); hum = { stop() { a.forEach(o => o.stop()); g.disconnect(); } }; },
-  toggleMusic() { musicOn = !musicOn; if (musicBus) musicBus.gain.value = musicOn ? .2 : 0; return musicOn; }, tempo(t) { tempo = t; },
+  // The lights in the secret level. The music stops while they buzz
+  hum(on) { hush = on; if (musicBus) musicBus.gain.value = musicOn && !hush ? .2 : 0; if (hum) { hum.stop(); hum = null; } if (!on || !ctx) return; const g = ctx.createGain(), a = [[120, .05], [240, .022], [361, .009]].map(([f, v]) => { const o = ctx.createOscillator(), k = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; k.gain.value = v * BUZZ; o.connect(k).connect(g); o.start(); return o; }); g.connect(master); hum = { g, stop() { a.forEach(o => o.stop()); g.disconnect(); } }; },
+  // The buzz drops out with the lights, and crackles as they go
+  buzz(v) { if (!hum || hum.v === v) return; if (v < (hum.v ?? 1) && v > 0) noise(.05, .05, 3200, 'highpass'); hum.v = v; hum.g.gain.setTargetAtTime(v, ctx.currentTime, .02); },
+  toggleMusic() { musicOn = !musicOn; if (musicBus) musicBus.gain.value = musicOn && !hush ? .2 : 0; return musicOn; }, tempo(t) { tempo = t; },
   play(name, v = 1, p = 1) { if (ctx && FX[name] && v > .02) FX[name](Math.min(1, v), p); },
   // A mouth noise that goes on until you call the returned function
   sustain(lane) {
@@ -20,6 +23,10 @@ export const audio = {
   },
   // A held voice whose pitch you can bend while it plays
   glide() { if (!ctx) return null; const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; f.type = 'lowpass'; f.Q.value = 7; f.frequency.value = 900; g.gain.setValueAtTime(0, ctx.currentTime); g.gain.linearRampToValueAtTime(.15, ctx.currentTime + .04); o.connect(f).connect(g).connect(master); o.start(); return { set(hz) { o.frequency.setTargetAtTime(hz * (1 + Math.sin(ctx.currentTime * 34) * .02), ctx.currentTime, .03); f.frequency.setTargetAtTime(500 + hz * 1.6, ctx.currentTime, .03); }, stop() { const t = ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .03); o.stop(t + .2); } }; },
+  // One piano key. sour: the wrong one
+  piano(n, sour) { if (!ctx) return; const f = 261.63 * 2 ** (n / 12); tone('triangle', f, f, .55, .34); tone('sine', f * 2, f * 2, .3, .1); if (sour) tone('triangle', f * 1.06, f * 1.05, .4, .22); },
+  // A crowd shouting one word
+  hey(i) { if (!ctx) return; const f = [196, 220, 196, 247][i % 4]; for (const d of [1, 1.01, 1.5, .5]) tone('sawtooth', f * d * 1.12, f * d, .2, .07, Math.random() * .02, 1100); noise(.12, .16, 900); },
   mouth(lane) { if (ctx) MOUTH[lane](); },
   gibber(id, n) { if (!ctx) return; const b = 140 + (id * 53) % 260; for (let i = 0; i < Math.min(14, n / 3); i++) tone('sawtooth', b * (1 + Math.random() * .7), b * (.8 + Math.random() * .6), .08, .07, i * .085, 900 + Math.random() * 900); },
 };

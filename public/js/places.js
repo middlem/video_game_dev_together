@@ -12,6 +12,7 @@ export const THEMES = {
   warehouse: { sky: '#b9cbd8', haze: [45, 110], hemi: ['#f4f8ff', '#6b6f86', 1.75], sun: ['#fff4dd', 2.1], wall: '#7f9cb5', dado: '#46607a', trim: '#ffd23f', tile: 5, ribs: true, holes: { n: [[-15.5, 5]], s: [[-14, 5]], w: [[-8.6, 3]], e: [[4.6, 5, true]] }, floor(g, w) { g.fillStyle = '#b8b4ae'; g.fillRect(0, 0, w, w); speck(g, w, 200, ['#aeaaa3', '#c3bfb8']); g.strokeStyle = '#9d9992'; g.lineWidth = 3; g.strokeRect(0, 0, w, w); } },
   ship: { sky: '#6f9fb5', haze: [50, 130], hemi: ['#eef8ff', '#4d6a80', 1.75], sun: ['#fff6e4', 2.1], wall: '#fffaf0', dado: '#2f63c0', trim: '#e8483f', tile: 3, rails: true, holes: { n: [[-15.4, 4], [14.2, 4]] }, floor(g, w) { g.fillStyle = '#d29b5f'; g.fillRect(0, 0, w, w); for (let i = 0; i < 6; i++) { g.fillStyle = ['#cb9356', '#d8a469', '#c98f52'][i % 3]; g.fillRect(0, i * w / 6, w, w / 6 - 3); g.fillStyle = '#8f6233'; g.fillRect(0, (i + 1) * w / 6 - 3, w, 3); g.fillRect((i * 97) % w, i * w / 6, 3, w / 6); } } },
   backrooms: { sky: '#d9c67a', haze: [12, 52], hemi: ['#fff6cf', '#d8c27a', 2.9], sun: ['#fff3c0', .9], wall: '#d8c169', dado: '#d8c169', trim: '#a8924a', tile: 3, holes: {}, floor(g, w) { g.fillStyle = '#b39a55'; g.fillRect(0, 0, w, w); speck(g, w, 900, ['#a88f4b', '#bfa762', '#9f8745'], 5); g.fillStyle = 'rgba(96,78,34,.16)'; for (const [x, y, r] of [[70, 80, 44], [180, 190, 58]]) { g.beginPath(); g.ellipse(x, y, r, r * .7, .5, 0, 7); g.fill(); } } },
+  dev: { sky: '#2b3350', haze: [60, 140], hemi: ['#ffffff', '#8d93b8', 2], sun: ['#ffffff', 1.9], wall: '#59628a', dado: '#434b70', trim: '#ffd23f', tile: 2, holes: {}, floor(g, w) { g.fillStyle = '#3a4266'; g.fillRect(0, 0, w, w); g.strokeStyle = '#59628a'; g.lineWidth = 3; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 64, 0); g.lineTo(i * 64, w); g.moveTo(0, i * 64); g.lineTo(w, i * 64); g.stroke(); } g.strokeStyle = '#ffd23f'; g.lineWidth = 6; g.strokeRect(0, 0, w, w); } },
   volcano: { sky: '#6b2a2c', haze: [40, 110], hemi: ['#ffeeda', '#b0687a', 2.7], sun: ['#ffe2c0', 2.7], wall: '#5a4753', dado: '#43343f', trim: '#ff8a3c', tile: 5, rocks: true, holes: { n: [[-14.4, 5]], s: [[8.8, 4], [-14.4, 5]], w: [[-2, 5]], e: [[-4, 6]] }, floor(g, w) { g.fillStyle = '#7d6a78'; g.fillRect(0, 0, w, w); speck(g, w, 160, ['#73606e', '#897584', '#6b5866'], 7); g.strokeStyle = '#53424e'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, 60); g.lineTo(80, 90); g.lineTo(140, 40); g.lineTo(256, 70); g.moveTo(90, 256); g.lineTo(120, 180); g.lineTo(80, 90); g.moveTo(120, 180); g.lineTo(256, 200); g.stroke(); } },
 };
 
@@ -37,6 +38,13 @@ function backrooms(L, W, live, lamps) {
     m.position.set(h.x + dx * r, 2.15 + (k % 3) * .08, h.z + dz * r); m.rotation.y = Math.atan2(-dx, -dz); m.rotation.z = ((k * 7) % 5 - 2) * .02; m.userData.sign = true; W.add(m); const tape = box(.34, .1, .01, '#e6dac4', 0, .42, .01); tape.castShadow = false; m.add(tape); }); });
 }
 
+// Every so often the lights stumble. Worked out from the server clock, so everybody sees it together. Returns 1 for normal, lower for dimmer.
+// Each row is [seconds, brightness]. Kept to three gentle dips a second at most: fast hard flashing can make people ill.
+const EVERY = 25, DIPS = [[[.12, .4], [.32, 1], [.14, .28], [.4, 1], [.1, .55]], [[.16, .3]], [[.1, .5], [.35, 1], [1.3, .22], [.3, .6]]];
+export function flicker(now) {
+  const t = now / 1000, slot = Math.floor(t / EVERY), roll = k => { const x = Math.sin(slot * 127.1 + k * 311.7) * 43758.5453; return x - Math.floor(x); }; if (roll(1) < .2) return 1; let at = t - slot * EVERY - roll(2) * (EVERY - 3); if (at < 0) return 1;
+  for (const [secs, v] of DIPS[Math.floor(roll(3) * DIPS.length)]) { if (at < secs) return v; at -= secs; } return 1;
+}
 // Floor, walls and whatever is outside. Returns things that move.
 export function buildShell(L, W) {
   const T = THEMES[L.theme], { x: X, z: Z, h: H } = L.room, live = [], lamps = [];
@@ -77,7 +85,7 @@ export function buildShell(L, W) {
     for (const x of [-10, 10]) W.add(cyl(1.7, 2, 9, '#e8483f', x, 7.5, -Z - 5, 20), cyl(1.75, 1.75, 1.6, INK, x, 11.4, -Z - 5, 20)); W.add(box(X * 2 + 1, 4.6, 9, '#e9e2d2', 0, 2.3, -Z - 5));
     for (const x of [-15, -5, 5, 15]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.42, .15, 8, 20), mat(x % 10 ? '#e8483f' : '#fffaf0')); r.position.set(x, .95, Z + .05); W.add(r); }
     live.push((t, now) => { out.rotation.x = -swayAt(L, now) * L.sway.tilt * 1.8; sea.position.y = -7 + Math.sin(t * .8) * .7; wave.offset.x = t * .02; });
-  } else {
+  } else if (L.theme === 'volcano') {
     { const sea = flat(300, 300, '#ff6a1f', 0, -9, 0); sea.material.userData.glow = true; out.add(sea); } ring(22, (a, i) => { const r = 48 + R() * 26, h = 20 + R() * 26, m = mesh(new THREE.ConeGeometry(9 + R() * 8, h, 6), i % 2 ? '#3f2b35' : '#4e333c', Math.sin(a) * r, h / 2 - 9, Math.cos(a) * r); m.castShadow = false; out.add(m); if (i % 3 === 0) { const tip = mesh(new THREE.ConeGeometry(2.6, 5, 6), '#ff8a3c', m.position.x, h - 10.4, m.position.z, { emissive: '#ff5a1f' }); tip.castShadow = false; out.add(tip); } });
     const ash = Array.from({ length: 40 }, () => { const b = flat(.09, .09, Math.random() < .4 ? '#ffb02e' : '#c9b2b8', (Math.random() * 2 - 1) * X, Math.random() * 6, (Math.random() * 2 - 1) * Z, { side: THREE.DoubleSide }); W.add(b); return b; }); live.push((t, now, dt) => ash.forEach((b, i) => { b.position.y += dt * (.4 + i % 5 * .12); b.rotation.x = t + i; if (b.position.y > 6.5) b.position.y = 0; }));
   }

@@ -22,6 +22,11 @@ export class Blobs {
     const k = this.plank, C = Math.cos(k.angle), S = Math.sin(k.angle), dx = p.x - k.x, dy = p.y - k.y, along = dx * C + dy * S, deep = dy * C - dx * S; if (Math.abs(along) > k.half || deep < 0 || deep > 30) return;
     b.on = true; p.x += S * deep; p.y -= C * deep; const slip = (p.x - p.px + k.spin * dt * (p.y - k.y)) * C + (p.y - p.py - k.spin * dt * (p.x - k.x)) * S; p.x -= C * slip * this.grip; p.y -= S * slip * this.grip;
   }
+  // The thing in the middle of the seesaw: a narrow cone that pushes everybody off to one side
+  poke(b, p) {
+    const k = this.plank, C = Math.cos(k.angle), S = Math.sin(k.angle), dx = p.x - k.x, dy = p.y - k.y, along = dx * C + dy * S, up = dx * S - dy * C; if (up < 0 || up > k.post.h) return; const half = k.post.half * (1 - .55 * up / k.post.h); if (Math.abs(along) >= half) return;
+    const out = (b.x < k.x ? -half : half) - along; p.x += C * out; p.y += S * out; b.poked = true;
+  }
   touch(a, b) { // push a's points out of b
     for (const p of a.p) {
       if (!this.inside(b, p.x, p.y)) continue; let best = 1e9, e;
@@ -41,7 +46,7 @@ export class Blobs {
       for (const b of this.list) this.measure(b);
       for (const a of this.list) for (const b of this.list) if (a !== b && a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0) this.touch(a, b);
       for (const b of this.list) for (const p of b.p) {
-        if (this.plank) { this.ride(b, p, dt); continue; }
+        if (this.plank) { this.ride(b, p, dt); if (this.plank.post) this.poke(b, p); continue; }
         if (p.y <= this.top || p.x <= this.left || p.x >= this.right) continue; const side = Math.min(p.x - this.left, this.right - p.x);
         if (p.y - this.top < side + 6) { p.y = this.top; p.x -= (p.x - p.px - this.slide * dt) * this.grip; } else p.x = p.x - this.left < this.right - p.x ? this.left : this.right;
       }

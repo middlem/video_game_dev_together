@@ -66,7 +66,13 @@ function buildMaze(m, R) {
   for (const h of halls) h.prowl = h.to.filter(k => !halls[k].calm); return { walls, halls };
 }
 const desk = ([kind, x, z, dir], id) => { const [a, b] = SIZE[kind], w = dir[0] ? b : a, d = dir[0] ? a : b, [dx, dz] = dir, o = a / 2 + .42; return { id, kind, x, z, w, d, dir, seat: [x - dx * 1.35, z - dz * 1.35], tray: [x - dz * o, z + dx * o], ry: Math.atan2(dx, dz) }; };
-export const LEVELS = LEVELS_RAW.map((l, n) => {
+// The dev room: type "devroom" in the chat before a level starts. One desk per mini game: a column for each kind, and the row says which game.
+const DEV_ROOM = {
+  dev: true, name: 'Dev Room', tag: 'Every desk game, as often as you like. Nothing counts.', theme: 'dev', room: { x: 20, z: 13 }, money: 0, heat: [3, 3, 3, 3, 3], parts: {}, spawn: [0, 10.4], events: {},
+  desks: ['code', 'art', 'sound', 'pr', 'produce', 'qa'].flatMap((k, c) => [0, 1, 2, 3].map(r => [k, -15.6 + c * 6.1, -8.4 + r * 5, N])),
+  benches: [], button: [18.6, 11.6], standup: [0, 10.4, 1], coffee: [-19.2, 11, 2.4], breaker: 0, door: [14, 12.4], solids: [], items: {}, shelf: [0, S], nooks: [[19, -11.6], [16, -12], [-19, -11.8], [-16.6, 12], [19, 5], [12, 12]], posters: [],
+};
+const build = (l, n) => {
   const count = {}, stations = l.desks.map(a => desk(a, a[0] + (count[a[0]] = (count[a[0]] || 0) + 1))), benches = l.benches.map(([x, z], id) => ({ id, x, z, w: 2.5, d: 1.3, r: 2.1 })), R = l.room, [cx, cz, cl] = l.coffee;
   const spots = { button: { x: l.button[0], z: l.button[1], r: 2.3 }, board: { x: 0, z: -R.z + .8, r: 3 }, coffee: { x: cx, z: cz, r: 2.4, len: cl, side: Math.sign(cx) }, breaker: { x: -R.x + .6, z: l.breaker, r: 2.4 }, standup: { x: l.standup[0], z: l.standup[1], r: l.standup[2] }, door: { x: l.door[0], z: l.door[1] } };
   if (l.server) spots.server = { x: l.server[0], z: l.server[1], r: 4.2 }; if (l.printer) spots.printer = { x: l.printer[0], z: l.printer[1], r: 2.2 };
@@ -76,7 +82,9 @@ export const LEVELS = LEVELS_RAW.map((l, n) => {
   if (maze) for (const h of maze.halls) h.busy = solids.some(s => Math.abs(h.x - s.x) < s.w / 2 + .5 && Math.abs(h.z - s.z) < s.d / 2 + .5);
   const rect = ([x, z, w, d, look]) => ({ x, z, w, d, look });
   return { ...l, n, kinds: [...new Set(stations.map(s => s.kind))], room: { ...R, h: HIGH }, halls: maze?.halls, entities: l.entities || {}, stations, benches, spots, solids, pits: (l.pits || []).map(rect), slicks: (l.slicks || []).map(([x, z, r]) => ({ x, z, r })), belts: (l.belts || []).map(([x, z, w, d, dx, dz, v]) => ({ x, z, w, d, dx, dz, v })), lifts: l.lifts || [], springs: l.springs || [], gloves: l.gloves || [], carts: l.carts || [], spawns: Object.entries(l.items).flatMap(([k, a]) => a.map(([x, z]) => [k, x, z])) };
-});
+};
+export const LEVELS = LEVELS_RAW.map(build);
+LEVELS.dev = build(DEV_ROOM, 'dev');   // not in the list, so it is never part of the campaign
 // Which parts customers order on a given day of a level
 export const partsOn = (L, day) => Object.keys(L.parts).filter(k => L.parts[k] <= day);
 

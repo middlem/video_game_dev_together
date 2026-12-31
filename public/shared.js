@@ -52,7 +52,7 @@ export const WORK = {
 // After the minigame the desk compiles on its own for this long (ms, lowest to highest), then the part lands on its out-tray.
 export const COMPILE = [10000, 15000], COMPILE_MIN = 3000, SLAPS = 4, TRAY_H = .82;   // however many upgrades, never quicker than COMPILE_MIN
 
-export const DESK_GAMES = 3;   // mini games per kind of desk, matching the GAMES list in public/js/minigames.js
+export const DESK_GAMES = 4;   // mini games per kind of desk, matching the GAMES list in public/js/minigames.js
 
 // Every desk has a reliability from 0 to 100. use: lost per second of someone working there, part: lost per finished part, slap: per bonk.
 // Below `safe` it can crash; chance() is per second while in use (half that while compiling). fix: ms of holding E with the wrench. night: gained overnight, crew: the worst a desk opens at with the night repair crew.

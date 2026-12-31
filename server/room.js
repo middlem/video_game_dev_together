@@ -36,11 +36,12 @@ export class Room {
   // ---------- saving ----------
   // Every browser in the room keeps a copy of the last save point, so any one of them can bring the studio back.
   mark() {
+    if (this.L.dev) return;   // the dev room is never saved
     const won = this.phase === 'launch' && this.result?.won; this.point = { uid: this.uid, code: this.code, at: this.base(), level: won ? Math.min(LEVELS.length - 1, this.level + 1) : this.level, unlocked: this.unlocked, money: Math.round(won ? this.money : this.cash), shipped: this.shipped, studio: this.studio, upgrades: { ...this.upgrades }, stars: { ...this.stars } }; this.cast({ t: 'save', save: this.point });
   }
   restore(s) { Object.assign(this, { uid: s.uid, unlocked: s.unlocked, stars: { ...s.stars }, upgrades: { ...s.upgrades }, studio: s.studio, shipped: s.shipped, restored: true }); this.setLevel(s.level, s.money); this.point.at = s.at; }
   // ---------- dares ----------
-  offer() { const n = Math.max(1, this.players.size), day = Math.min(DAYS, this.day + 1); this.dares = sample(Object.keys(S.DARES).filter(k => k !== this.lastDare && (!S.DARES[k].when || S.DARES[k].when(this.L, day, n))), 3); this.dare = null; this.dirty = true; }
+  offer() { const n = Math.max(1, this.players.size), day = Math.min(DAYS, this.day + 1); this.dares = this.L.dev ? [] : sample(Object.keys(S.DARES).filter(k => k !== this.lastDare && (!S.DARES[k].when || S.DARES[k].when(this.L, day, n))), 3); this.dare = null; this.dirty = true; }
   is(k) { return this.active === k; }
   // Things a dare does by the clock: hot parts and swapping bodies
   runDare(now) {
@@ -55,11 +56,11 @@ export class Room {
   }
   // Move everybody into a level and wait for someone to open it. money: what they bring, if they earned their way here.
   setLevel(n, money) {
-    this.cash = money || 0;
+    if (!LEVELS[n].dev) this.cash = money || 0; else if (!this.L.dev) this.home = this.level;
     const L = this.L = LEVELS[n]; Object.assign(this, { level: n, day: 0, rent: 0, streak: 0, phase: 'lobby', ends: 0, event: null, result: null, failed: false, rel: Object.fromEntries(L.stations.map(s => [s.id, 100])), broken: {}, lastGame: {} });
     this.money = Math.max(L.money, Math.min(money || 0, L.money + 10000)); this.npcs = []; this.items = []; for (const p of this.players.values()) Object.assign(p, { holding: 0, seat: null, down: 0, fix: null, x: L.spawn[0], y: 0, z: L.spawn[1] }); this.clearFloor(); for (const [kind, x, z] of L.spawns) this.addItem(kind, x, z); this.active = null; this.offer(); this.dirty = true; this.mark();
   }
-  get heat() { return this.L.heat[Math.max(0, Math.min(DAYS, this.day) - 1)] || this.L.heat[0]; }
+  get heat() { return this.L.dev ? this.tryHeat || 3 :  this.L.heat[Math.max(0, Math.min(DAYS, this.day) - 1)] || this.L.heat[0]; }
   startLevel() { this.save = { money: this.money, upgrades: { ...this.upgrades } }; this.day = 0; this.failed = false; this.run = { missed: 0, shipped: 0 }; this.startDay(); }
   clearFloor() {
     this.orders = []; this.benches = this.L.benches.map(b => ({ ...b, parts: [], order: 0 })); this.prog = {}; this.jobs = {}; this.games = {}; for (const p of this.players.values()) p.fix = null; this.bugs = []; this.event = null; this.npcs = this.npcs.filter(n => STAFF.includes(n.kind));
@@ -130,13 +131,15 @@ export class Room {
       case 'stare': return this.stared(p, m.id, now);
       case 'chat': {
         const text = String(m.text || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e]/g, ' ').trim().slice(0, 90);
-        if (text && now - (p.lastChat || 0) > 400) { p.lastChat = now; this.cast({ t: 'chat', id: p.id, name: p.name, text }); if (/^no.?clip[.!]*$/i.test(text) && this.phase === 'lobby' && this.level !== SECRET) { this.unlocked = SECRET; this.feed(`${p.name} leaned on the wrong wall.`, 'bad'); this.setLevel(SECRET, this.cash); } }
+        if (text && now - (p.lastChat || 0) > 400) { p.lastChat = now; this.cast({ t: 'chat', id: p.id, name: p.name, text }); if (/^dev.?room[.!]*$/i.test(text) && this.phase === 'lobby') { if (this.L.dev) this.setLevel(this.home || 0, this.cash); else { this.setLevel('dev'); this.feed(`${p.name} went to test some things.`); } return; }
+        if (/^no.?clip[.!]*$/i.test(text) && this.phase === 'lobby' && this.level !== SECRET) { this.unlocked = SECRET; this.feed(`${p.name} leaned on the wrong wall.`, 'bad'); this.setLevel(SECRET, this.cash); } }
         return;
       }
       case 'voice': p.voice = !!m.on; this.dirty = true; return;
       case 'sig': { const o = this.players.get(m.to); if (o && o !== p) this.send(o, { t: 'sig', from: p.id, d: m.d }); return; }
       case 'look': if (now - (p.lastLook || 0) > 60) { p.lastLook = now; p.look = S.cleanLook(m.look); this.dirty = true; } return;
-      case 'start': if (this.phase === 'lobby') this.startLevel(); return;
+      case 'start': if (this.L.dev) this.setLevel(this.home || 0, this.cash); else if (this.phase === 'lobby') this.startLevel(); return;
+      case 'heat': if (this.L.dev && Number.isInteger(m.n)) { this.tryHeat = num(m.n, 1, 6); this.dirty = true; } return;
       case 'level': if (this.phase === 'lobby' && Number.isInteger(m.n) && m.n >= 0 && m.n <= this.unlocked && m.n !== this.level) { this.setLevel(m.n, this.cash); this.feed(`${p.name} moved the company to ${this.L.name}.`); } return;
       case 'fell': {
         const pit = pitAt(this.L, p.x, p.z); if (!pit || p.y > -1 || p.fell > now) return; p.fell = now + 1500; const i = this.upgrades.vest ? null : this.held(p); if (i) p.holding = 0; p.seat = null; p.fix = null; p.down = now + 1700; p.safe = now + 4200; p.bugged = now + 5000; if (i) { i.holder = 0; this.lose(i, pit); }
@@ -155,6 +158,7 @@ export class Room {
         if (dist(p, { x: s.x, z: s.z }) > 4.5) return;
         this.drop(p); p.seat = s.id; p.role = S.roleFor(s.kind); p.lastWork = now; // the desk keeps its mini game, whoever sits down, until the part is finished
         let n; if (this.phase === 'crunch') { n = this.games[s.id] ??= pick(Array.from({ length: S.DESK_GAMES }, (_, i) => i).filter(i => i !== this.lastGame[s.id])); this.lastGame[s.id] = n; }
+        if (this.L.dev) n = +s.id.at(-1) - 1;   // here every desk has its own game
         this.send(p, { t: 'seat', id: s.id, n }); this.dirty = true; return;
       }
       case 'unseat': p.seat = null; this.dirty = true; return;
